@@ -20,9 +20,14 @@
       <button class="wordmark" id="home-btn-start" aria-label="Open the canvas" data-i18n-aria="app.projects">Bloom</button>
     </header>
 
-    <div class="start-page">
+    <div class="start-page" data-stage="nodes">
       <div class="start-head-row">
         <span class="type-label" data-i18n="app.projects">Projects</span>
+        <div class="capture">
+          <span class="capture-dot" aria-hidden="true"></span>
+          <input class="input capture-input" id="capture-input" placeholder="Drop an idea, Enter to keep it"
+                 aria-label="Quick capture" data-i18n-placeholder="projects.capture" data-i18n-aria="projects.capture" />
+        </div>
         <div class="start-actions">
           <div class="segmented small" role="group" aria-label="Projects view">
             <button class="seg is-active" data-projects-view="nodes" data-i18n="projects.nodes">Nodes</button>
@@ -44,8 +49,7 @@
         <button class="filter" data-filter="Spark" data-i18n="status.Spark">Spark</button>
         <button class="filter" data-filter="Outlined" data-i18n="status.Outlined">Outlined</button>
         <button class="filter" data-filter="Scripted" data-i18n="status.Scripted">Scripted</button>
-        <button class="filter" data-filter="Filmed" data-i18n="status.Filmed">Filmed</button>
-        <button class="filter" data-filter="Edited" data-i18n="status.Edited">Edited</button>
+        <button class="filter" data-filter="Produced" data-i18n="status.Produced">Produced</button>
         <button class="filter" data-filter="Published" data-i18n="status.Published">Published</button>
         <button class="filter" data-filter="Archived" data-i18n="projects.archived">Archived</button>
         <button class="filter" data-filter="Trash" data-i18n="projects.trash">Trash</button>
@@ -138,8 +142,6 @@
       <svg id="minimap-svg" width="130" height="82" aria-hidden="true"></svg>
     </button>
 
-    <div class="menu" id="menu" hidden></div>
-
     <p class="empty-hint" id="empty-hint" hidden data-i18n="hint.empty">Double-click anywhere to start · drag to pan · scroll to zoom</p>
 
     <div class="viewport" id="viewport">
@@ -148,15 +150,6 @@
         <div class="cards" id="cards"></div>
         <div class="handles" id="handles"></div>
       </div>
-    </div>
-
-    <div class="cmdbar" id="cmdbar" hidden>
-      <div class="cmd-input-row">
-        <span class="cmd-slash">/</span>
-        <input id="cmd-input" type="text" placeholder="Add to the board…" autocomplete="off" spellcheck="false"
-               data-i18n-placeholder="palette.add" />
-      </div>
-      <div class="cmd-list" id="cmd-list"></div>
     </div>
   </section>
 
@@ -219,6 +212,15 @@
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="menu" id="menu" hidden></div>
+<div class="cmdbar" id="cmdbar" hidden>
+  <div class="cmd-input-row">
+    <span class="cmd-slash">/</span>
+    <input id="cmd-input" type="text" placeholder="Add to the board…" autocomplete="off" spellcheck="false"
+           data-i18n-placeholder="palette.add" />
+  </div>
+  <div class="cmd-list" id="cmd-list"></div>
+</div>
 <div class="modal-root" id="modal-root" hidden></div>
 <div class="hints" id="hints" hidden></div>
 <button class="visually-hidden" id="export-bloom">Export .bloom</button>

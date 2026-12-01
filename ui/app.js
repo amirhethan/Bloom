@@ -4,7 +4,7 @@ import * as store from "./store.js";
 import * as engine from "./engine.js";
 import { openPalette, closePalette, paletteOpen, runPaletteActive, movePaletteActive, paletteContext, initPalette, ADD_ITEMS } from "./palette.js";
 import { initScript, renderScript, markScriptDirty, exportScript, openTeleprompter, createBlockAfter, removeBlock } from "./script.js";
-import { initProjects, renderProjects, openProject, newBoard } from "./projects.js";
+import { initProjects, renderProjects, openProject, newBoard, quickSpark } from "./projects.js";
 import { initHistory, toggleHistory, historyOpen, renderHistory } from "./history.js";
 import { initAi, toggleAi, aiOpen } from "./ai.js";
 import { openSettings } from "./settings.js";
@@ -49,9 +49,10 @@ store.onSaveState((status, detail) => {
 });
 
 function goto(name) {
+  if (!["start", "canvas", "script"].includes(name)) return; // a stray handler must never blank the app
   screen = name;
   for (const id of ["start", "canvas", "script"]) $(`#screen-${id}`).hidden = id !== name;
-  $$("[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
+  $$(".seg[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
   if (name === "canvas") {
     engine.applyTransform();
     engine.renderMinimap();
@@ -66,13 +67,15 @@ function goto(name) {
 
 /* ───────────────────────── command bar ───────────────────────── */
 
-function openAdd(seed = "", connect = null) {
+function openAdd(seed = "", connect = null, at = null) {
   openPalette({
     mode: "add",
     seed,
     connect,
-    onAdd: (type, connection) => addThing(type, connection),
+    at: at ? engine.toScreen(at.x, at.y) : null,
+    onAdd: (type, connection) => addThing(type, connection, at),
     onDraw: () => setTool("pen"),
+    onCapture: (name) => quickSpark(name),
     onFocus: (id) => {
       engine.focusCard(id);
       updateContextBar();
@@ -85,16 +88,17 @@ function openSearch() {
     mode: "search",
     onAdd: (type) => addThing(type),
     onDraw: () => setTool("pen"),
+    onCapture: (name) => quickSpark(name),
     onFocus: (id) => engine.focusCard(id),
   });
 }
 
-function addThing(type, connection) {
+function addThing(type, connection, at = null) {
   if (type === "frame") {
-    engine.insertFrame();
+    engine.insertFrame(at || undefined);
     return;
   }
-  const card = engine.insertCard(type);
+  const card = engine.insertCard(type, at || undefined);
   if (connection?.from && card) engine.connect(card.id, connection.from, connection.fromPin);
   updateContextBar();
 }
@@ -210,7 +214,6 @@ function contextBarMarkup() {
   if (sel.vines.size === 1 && total === 1) {
     const v = store.vineById([...sel.vines][0]);
     return `<button class="ctx-btn ctx-text" data-ctx="vine-kind">${t(v.kind === "script" ? "ctx.removeScript" : "ctx.makeScript")}</button>
-      ${tb("vine-label", "ctx.editLabel", '<path d="M4 20l1-4 11-11 3 3L8 19z"/><path d="M14 7l3 3"/>')}
       ${tb("delete", "ctx.delete", '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')}`;
   }
   if (sel.frames.size === 1 && total === 1) {
@@ -318,7 +321,7 @@ async function onContextClick(e) {
     engine.toggleVineKind([...store.sel.vines][0]);
     return updateContextBar();
   }
-  if (act === "vine-label" || act === "frame-label") {
+  if (act === "frame-label") {
     toast({ text: t("toast.labelHint"), timeout: 3000 });
     return;
   }
@@ -469,6 +472,37 @@ function wireKeys() {
     if (typing && !(mod && (globalMods.includes(e.key.toLowerCase()) || e.key === "," || e.key === "Enter"))) {
       if (e.key === "Escape") e.target.blur();
       return;
+    }
+
+    // on the projects page, typing goes straight into the capture bar — idea in, one keystroke
+    if (
+      screen === "start" &&
+      !mod &&
+      !e.altKey &&
+      e.key.length === 1 &&
+      /^[\p{L}\p{N}]$/u.test(e.key)
+    ) {
+      $("#capture-input")?.focus();
+      return;
+    }
+
+    // a lone selected arrow gives its letters to a label; tool hotkeys need Esc or a click away first
+    if (
+      !mod &&
+      !e.altKey &&
+      store.sel.vines.size === 1 &&
+      !store.sel.cards.size &&
+      !store.sel.frames.size &&
+      !store.sel.strokes.size &&
+      !store.sel.shapes.size &&
+      /^[\p{L}\p{N}]$/u.test(e.key)
+    ) {
+      const vine = store.vineById([...store.sel.vines][0]);
+      if (vine) {
+        e.preventDefault();
+        engine.startVineLabelEdit(vine, e.key);
+        return;
+      }
     }
 
     if (mod && e.key.toLowerCase() === "k") {
@@ -692,7 +726,7 @@ function wirePasteAndDrop() {
 /* ───────────────────────── wiring ───────────────────────── */
 
 function wireChrome() {
-  $$(".seg").forEach((b) => b.addEventListener("click", () => goto(b.dataset.view)));
+  $$(".seg[data-view]").forEach((b) => b.addEventListener("click", () => goto(b.dataset.view)));
   $$(".tool").forEach((b) =>
     b.addEventListener("click", () => {
       const name = b.dataset.tool;
@@ -748,7 +782,6 @@ function wireChrome() {
       const v = store.vineById(id);
       menu(e.clientX, e.clientY, [
         { label: t(v?.kind === "script" ? "ctx.removeScript" : "ctx.makeScript"), run: () => engine.toggleVineKind(id) },
-        { label: t("ctx.editLabel"), run: () => toast({ text: t("toast.labelHint"), timeout: 2500 }) },
         { label: t("menu.deleteVine"), run: () => { store.selectOnly(id, "vines"); removeSelectionWithUndo(); } },
       ]);
       return;
@@ -856,7 +889,7 @@ async function boot() {
       }
     },
     onPinDrop: (world, connection) => openAdd("", connection),
-    onEmptyDblClick: () => openAdd(),
+    onEmptyDblClick: (world) => openAdd("", null, world),
   });
   initPalette();
   initScript();
@@ -876,7 +909,7 @@ async function boot() {
 
   engine.renderAll();
   paintChrome();
-  goto("canvas");
+  goto("start"); // the app opens on the projects page
   updateContextBar();
 
   document.documentElement.classList.toggle("reduce-motion", store.settings.reduceMotion);

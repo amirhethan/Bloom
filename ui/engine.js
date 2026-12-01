@@ -23,8 +23,14 @@ const HOOK_STYLE_KEY = {
   "pattern interrupt": "hookStyle.patternInterrupt",
 };
 const hookStyleLabel = (style) => t(HOOK_STYLE_KEY[style] || "hookStyle.boldClaim");
-const PIN_NORMAL = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] };
-const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+const D = Math.SQRT1_2;
+const PIN_NORMAL = {
+  top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0],
+  ne: [D, -D], se: [D, D], sw: [-D, D], nw: [-D, -D],
+  center: [0, 0],
+};
+// resize zones: corners first, then edges — one shape for both the hit test and the cursor
+const ZONE_CURSOR = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize" };
 const STAR_PATH = "M8 1.4l2.05 4.15 4.58.67-3.31 3.23.78 4.56L8 11.86l-4.1 2.15.78-4.56L1.37 6.22l4.58-.67z";
 
 let dom = {};
@@ -35,6 +41,7 @@ let tool = "select";
 let pen = { kind: "pen", color: "pen", width: 1.6 };
 let drag = null;
 let spaceDown = false;
+let lastZoomClick = 0;
 let clipboard = [];
 let lastWorld = { x: 140, y: 160 };
 let mediaBase = "";
@@ -119,8 +126,10 @@ function cardMarkup(c) {
 const sigOf = (c) => `${c.type}|${JSON.stringify({ ...c, x: 0, y: 0, z: 0 })}`;
 
 function pinsMarkup() {
-  return `<span class="pin" data-pin="top"></span><span class="pin" data-pin="right"></span>
-    <span class="pin" data-pin="bottom"></span><span class="pin" data-pin="left"></span>`;
+  // 8 outline points only; keys must match PIN_NORMAL and the .card .pin[data-pin=…] rules
+  return ["nw", "top", "ne", "right", "se", "bottom", "sw", "left"]
+    .map((side) => `<span class="pin" data-pin="${side}"></span>`)
+    .join("");
 }
 
 function ariaFor(c) {
@@ -219,11 +228,18 @@ const rectOf = (id) => {
 export const cardRect = (id) => rectOf(id);
 
 function pinPoint(rect, side) {
+  const { x, y, w, h } = rect;
   switch (side) {
-    case "top": return [rect.x + rect.w / 2, rect.y];
-    case "right": return [rect.x + rect.w, rect.y + rect.h / 2];
-    case "bottom": return [rect.x + rect.w / 2, rect.y + rect.h];
-    default: return [rect.x, rect.y + rect.h / 2];
+    case "top": return [x + w / 2, y];
+    case "right": return [x + w, y + h / 2];
+    case "bottom": return [x + w / 2, y + h];
+    case "left": return [x, y + h / 2];
+    case "nw": return [x, y];
+    case "ne": return [x + w, y];
+    case "se": return [x + w, y + h];
+    case "sw": return [x, y + h];
+    case "center": return [x + w / 2, y + h / 2];
+    default: return [x, y + h / 2];
   }
 }
 
@@ -309,7 +325,7 @@ function drawWires() {
   for (const v of state.vines) {
     const g = vineGeometry(v);
     if (!g) continue;
-    const cls = v.kind === "script" ? "is-script" : "";
+    const cls = v.kind === "script" ? "is-script" : v.label ? "is-free" : "";
     const selected = sel.vines.has(v.id) ? " is-selected" : "";
     markup += `<path class="vine-hit" data-vine="${v.id}" d="${g.d}" />`;
     markup += `<path class="vine ${cls}${selected}" d="${g.d}" />`;
@@ -340,6 +356,7 @@ function drawWires() {
     if (!g) continue;
     const pill = document.createElement("span");
     pill.className = "vine-label";
+    pill.classList.toggle("is-free", v.kind !== "script");
     pill.dataset.vine = v.id;
     pill.textContent = v.label || t("card.scriptPath");
     pill.style.left = `${g.label[0]}px`;
@@ -351,6 +368,8 @@ function drawWires() {
 }
 
 function drawEndpoints() {
+  // the dots are appended nodes, not markup: purge unconditionally or they outlive the vine (and the board)
+  dom.world.querySelectorAll(".vine-end").forEach((d) => d.remove());
   if (sel.vines.size !== 1) return;
   const v = vineById([...sel.vines][0]);
   const g = v && vineGeometry(v);
@@ -415,25 +434,20 @@ export function selectionBounds() {
   return { kind: "multi", x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+// no grapple dots: the selection outline itself is the grab zone, with cursors (see resizeZoneAt)
 function renderHandles() {
-  const box = primaryBox();
-  dom.handles.innerHTML = box
-    ? HANDLES.map((h) => `<span class="resize-handle is-live" data-h="${h}" data-target="${box.kind}:${box.id}" style="left:${box.x}px;top:${box.y}px;--w:${box.w};--h:${box.h}"></span>`).join("")
-    : "";
-  if (box) positionHandles(box);
+  if (dom.handles.childElementCount) dom.handles.innerHTML = "";
 }
 
-function positionHandles(box) {
-  const pts = {
-    nw: [box.x, box.y], n: [box.x + box.w / 2, box.y], ne: [box.x + box.w, box.y],
-    e: [box.x + box.w, box.y + box.h / 2], se: [box.x + box.w, box.y + box.h],
-    s: [box.x + box.w / 2, box.y + box.h], sw: [box.x, box.y + box.h], w: [box.x, box.y + box.h / 2],
-  };
-  dom.handles.querySelectorAll(".resize-handle").forEach((el) => {
-    const [x, y] = pts[el.dataset.h];
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-  });
+function resizeZoneAt(clientX, clientY, box = primaryBox()) {
+  if (!box) return null;
+  const p = toWorld(clientX, clientY);
+  const tol = 9 / state.viewport.zoom;
+  const inX = p.x >= box.x - tol && p.x <= box.x + box.w + tol;
+  const inY = p.y >= box.y - tol && p.y <= box.y + box.h + tol;
+  const v = Math.abs(p.y - box.y) <= tol && inX ? "n" : Math.abs(p.y - (box.y + box.h)) <= tol && inX ? "s" : "";
+  const h = Math.abs(p.x - box.x) <= tol && inY ? "w" : Math.abs(p.x - (box.x + box.w)) <= tol && inY ? "e" : "";
+  return v + h || null;
 }
 
 /* ───────────────────────── viewport ───────────────────────── */
@@ -465,17 +479,37 @@ export const toScreen = (wx, wy) => ({
   y: wy * state.viewport.zoom + state.viewport.y,
 });
 
-export function zoomAt(clientX, clientY, nextZoom, { save = true } = {}) {
+let zoomAnim = 0;
+
+export function zoomAt(clientX, clientY, nextZoom, { save = true, animate = false } = {}) {
   const zoom = clamp(nextZoom, 0.2, 2.5);
   const r = dom.viewport.getBoundingClientRect();
   const px = clientX - r.left;
   const py = clientY - r.top;
   const wx = (px - state.viewport.x) / state.viewport.zoom;
   const wy = (py - state.viewport.y) / state.viewport.zoom;
-  state.viewport = { zoom, x: px - wx * zoom, y: py - wy * zoom };
-  applyTransform();
-  renderMinimap();
-  if (save) markViewportDirty();
+  const to = { zoom, x: px - wx * zoom, y: py - wy * zoom };
+  cancelAnimationFrame(zoomAnim);
+  const settle = () => {
+    state.viewport = to;
+    applyTransform();
+    renderMinimap();
+    if (save) markViewportDirty();
+  };
+  if (!animate || document.documentElement.classList.contains("reduce-motion")) return settle();
+  const from = { ...state.viewport };
+  const t0 = performance.now();
+  const step = (ts) => {
+    // rAF's timestamp can be a frame-start time, i.e. < t0: clamp both ends or the ease runs backwards on frame 1.
+    const k = Math.min(1, Math.max(0, (ts - t0) / 180));
+    const z = from.zoom + (to.zoom - from.zoom) * (1 - (1 - k) ** 3);
+    // Re-anchor on the cursor every frame; lerping x/y alongside zoom drifts off the clicked point.
+    state.viewport = { zoom: z, x: px - wx * z, y: py - wy * z };
+    applyTransform();
+    if (k < 1) zoomAnim = requestAnimationFrame(step);
+    else settle();
+  };
+  zoomAnim = requestAnimationFrame(step);
 }
 
 export function bounds() {
@@ -573,7 +607,12 @@ export function renderMinimap() {
 /* ───────────────────────── selection ───────────────────────── */
 
 function paintSelection() {
-  for (const [id, el] of cardEls) el.classList.toggle("is-selected", sel.cards.has(id));
+  for (const [id, el] of cardEls) {
+    const on = sel.cards.has(id);
+    el.classList.toggle("is-selected", on);
+    // a deselected card must also drop focus, or it keeps painting its focus ring
+    if (!on && (el === document.activeElement || el.contains(document.activeElement))) el.blur();
+  }
   for (const [id, el] of frameEls) el.classList.toggle("is-selected", sel.frames.has(id));
   drawWires();
   hooks.onChange("selection");
@@ -906,10 +945,14 @@ function computeGuides(moving) {
 
 function nearestPin(card, worldPoint) {
   const r = rectOf(card.id) || { x: card.x, y: card.y, w: card.w, h: 120 };
-  const dx = worldPoint.x - (r.x + r.w / 2);
-  const dy = worldPoint.y - (r.y + r.h / 2);
-  if (Math.abs(dx / (r.w / 2)) > Math.abs(dy / (r.h / 2))) return dx > 0 ? "right" : "left";
-  return dy > 0 ? "bottom" : "top";
+  // normalised offset from the centre: > 0.6 on both axes means the vine meets a corner, not an edge
+  const nx = (worldPoint.x - (r.x + r.w / 2)) / (r.w / 2 || 1);
+  const ny = (worldPoint.y - (r.y + r.h / 2)) / (r.h / 2 || 1);
+  const ax = Math.abs(nx);
+  const ay = Math.abs(ny);
+  if (ax > 0.6 && ay > 0.6) return (ny < 0 ? "n" : "s") + (nx < 0 ? "w" : "e");
+  if (ax > ay) return nx > 0 ? "right" : "left";
+  return ny > 0 ? "bottom" : "top";
 }
 
 function startCardDrag(e, card) {
@@ -1032,6 +1075,21 @@ export function init(callbacks = {}) {
 
   dom.viewport.addEventListener("pointerdown", (e) => {
     if (pinch) return;
+    // Photoshop-style: Space+Ctrl click zooms in, Space+Alt click zooms out, both anchored on the cursor.
+    if (spaceDown && e.button === 0) {
+      const dir = e.ctrlKey || e.metaKey ? 1 : e.altKey ? -1 : 0;
+      if (dir) {
+        e.preventDefault();
+        // ponytail: 60 ms gate; Windows occasionally emits a duplicate pointerdown for one Alt+click,
+        // which would otherwise zoom two steps. Drop the gate if click-driven zoom ever needs to exceed 16 clicks/s.
+        const now = Date.now();
+        if (now - lastZoomClick > 60) {
+          lastZoomClick = now;
+          zoomAt(e.clientX, e.clientY, state.viewport.zoom * (dir > 0 ? 1.25 : 0.8), { animate: true });
+        }
+        return;
+      }
+    }
     if (e.button === 1 || spaceDown || tool === "pan") {
       e.preventDefault();
       drag = { kind: "pan", sx: e.clientX, sy: e.clientY, vx: state.viewport.x, vy: state.viewport.y };
@@ -1084,11 +1142,11 @@ export function init(callbacks = {}) {
       return;
     }
 
-    const handle = target.closest(".resize-handle");
-    if (handle) {
-      const [kind, id] = (handle.dataset.target || "").split(":");
+    const box = primaryBox();
+    const zone = resizeZoneAt(e.clientX, e.clientY, box);
+    if (zone) {
       e.preventDefault();
-      startResize(kind, id, handle.dataset.h, world);
+      startResize(box.kind, box.id, zone, world);
       dom.viewport.setPointerCapture(e.pointerId);
       return;
     }
@@ -1173,6 +1231,11 @@ export function init(callbacks = {}) {
     const world = toWorld(e.clientX, e.clientY);
     if (!drag) {
       lastWorld = world;
+      const zone = resizeZoneAt(e.clientX, e.clientY);
+      if (zone) {
+        dom.viewport.dataset.zone = zone;
+        dom.viewport.style.setProperty("--zone-cursor", ZONE_CURSOR[zone]);
+      } else delete dom.viewport.dataset.zone;
       return;
     }
     if (drag.kind === "pan") {
@@ -1468,6 +1531,8 @@ export function init(callbacks = {}) {
   });
 
   dom.viewport.addEventListener("dblclick", (e) => {
+    // Space+Ctrl/Alt is the zoom chord; its second click must not also spawn a card.
+    if (spaceDown && (e.ctrlKey || e.metaKey || e.altKey)) return;
     const label = e.target.closest("[data-frame-field='label']");
     if (label) {
       const frameEl = label.closest("[data-frame]");
@@ -1539,17 +1604,25 @@ export function init(callbacks = {}) {
     }
   });
 
+  const syncZoomCursor = (e) => {
+    const zoomIn = spaceDown && (e.ctrlKey || e.metaKey);
+    const zoomOut = spaceDown && !zoomIn && e.altKey;
+    dom.viewport.classList.toggle("is-zoomin", zoomIn);
+    dom.viewport.classList.toggle("is-zoomout", zoomOut);
+    dom.viewport.classList.toggle("is-panning", spaceDown && !zoomIn && !zoomOut);
+  };
+
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && !e.target.isContentEditable) {
-      spaceDown = true;
-      dom.viewport.classList.add("is-panning");
-    }
+    if (e.code === "Space" && !e.target.isContentEditable) spaceDown = true;
+    if (spaceDown) syncZoomCursor(e);
   });
   window.addEventListener("keyup", (e) => {
-    if (e.code === "Space") {
-      spaceDown = false;
-      dom.viewport.classList.remove("is-panning");
-    }
+    if (e.code === "Space") spaceDown = false;
+    if (spaceDown) syncZoomCursor(e);
+    else dom.viewport.classList.remove("is-panning", "is-zoomin", "is-zoomout");
+  });
+  dom.viewport.addEventListener("pointerleave", () => {
+    delete dom.viewport.dataset.zone;
   });
   window.addEventListener("resize", () => {
     applyTransform();
@@ -1640,35 +1713,85 @@ function startFrameLabelEdit(frameEl, labelEl, frame) {
   input.addEventListener("blur", commitLabel);
 }
 
-function startVineLabelEdit(vine) {
+const labelTokens = () => [t("card.scriptPath")];
+
+export function startVineLabelEdit(vine, seed = "") {
   const g = vineGeometry(vine);
   if (!g) return;
+  document.querySelectorAll(".vine-edit-wrap").forEach((n) => n.remove());
+
+  const wrap = document.createElement("div");
+  wrap.className = "vine-edit-wrap";
+  wrap.style.left = `${g.label[0]}px`;
+  wrap.style.top = `${g.label[1]}px`;
   const input = document.createElement("input");
-  input.className = "inline-edit vine-edit";
-  input.value = vine.label || (vine.kind === "script" ? t("card.scriptPath") : "");
-  input.placeholder = "Label";
-  input.style.left = `${g.label[0]}px`;
-  input.style.top = `${g.label[1]}px`;
-  dom.world.appendChild(input);
-  input.focus();
-  input.select();
-  const done = () => {
-    vine.label = input.value.trim();
-    input.remove();
+  input.className = "inline-edit vine-edit-input";
+  input.value = seed || vine.label || (vine.kind === "script" ? t("card.scriptPath") : "");
+  input.placeholder = t("card.scriptPath");
+  input.spellcheck = false;
+  // ghost is a transparent mirror of the input text plus the suggested remainder, so it aligns without measuring
+  const ghost = document.createElement("span");
+  ghost.className = "vine-edit-ghost";
+  ghost.setAttribute("aria-hidden", "true");
+  wrap.append(input, ghost);
+  dom.world.appendChild(wrap);
+
+  // inline completion: the typed text stays, the rest of the matching token is drawn dimmed after it
+  const completion = () => {
+    const q = input.value.replace(/\s+$/, "");
+    if (!q) return "";
+    const hit = labelTokens().find((tk) => tk.toLowerCase().startsWith(q.toLowerCase()) && tk.length > q.length);
+    return hit ? hit.slice(q.length) : "";
+  };
+  const paint = () => {
+    const q = input.value.trim();
+    const rest = completion();
+    ghost.innerHTML = `<span class="is-typed">${escapeHtml(input.value)}</span><span class="is-rest">${escapeHtml(rest)}</span>`;
+    // empty / free text / known token get their own tone (see .vine-edit-wrap[data-tone] in style.css)
+    wrap.dataset.tone = !q ? "empty" : completion() || labelTokens().some((tk) => tk.toLowerCase() === q.toLowerCase()) ? "token" : "free";
+  };
+
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    wrap.remove();
+  };
+  const commitText = (text) => {
+    if (done) return;
+    const value = String(text ?? input.value).trim();
+    // typing a token promotes the vine to a script path; anything else is a free label
+    if (value.toLowerCase() === t("card.scriptPath").toLowerCase()) {
+      vine.kind = "script";
+      vine.label = "";
+    } else {
+      vine.label = value;
+    }
+    cleanup();
     drawWires();
     commit("vine-label");
   };
+  input.addEventListener("input", paint);
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
-      done();
+      const rest = completion();
+      if (rest) {
+        const token = labelTokens().find((tk) => tk.toLowerCase().startsWith(input.value.trim().toLowerCase()));
+        commitText(token);
+      } else commitText();
+      return;
     }
     if (e.key === "Escape") {
-      input.value = vine.label || "";
-      done();
+      e.preventDefault();
+      cleanup();
     }
   });
-  input.addEventListener("blur", done);
+  input.addEventListener("blur", () => commitText());
+  paint();
+  input.focus();
+  if (seed) input.setSelectionRange(input.value.length, input.value.length);
+  else input.select();
 }
 
 /* ───────────────────────── eraser + misc ───────────────────────── */

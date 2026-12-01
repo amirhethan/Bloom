@@ -12,11 +12,12 @@ export const ADD_ITEMS = [
   { type: "hook", key: "hook", tint: "hook" },
   { type: "script", key: "script", tint: "accent" },
   { type: "shot", key: "shot", tint: "shot" },
+  { type: "titles", key: "titles", tint: "titles" },
+  { type: "thumbnail", key: "thumbnail", tint: "thumb" },
   { type: "source", key: "source", tint: "source" },
   { type: "sticky", key: "sticky", tint: "pen" },
   { type: "image", key: "image", tint: "text-2" },
   { type: "frame", key: "frame", tint: "text-muted" },
-  { type: "draw", key: "draw", tint: "text-muted" },
 ];
 const itemLabel = (item) => t(`palette.${item.key}`);
 const itemDesc = (item) => t(`palette.${item.key}Desc`);
@@ -28,7 +29,7 @@ let active = 0;
 export const paletteOpen = () => !$("#cmdbar").hidden;
 
 export function openPalette(options = {}) {
-  opts = { mode: "add", onAdd: () => {}, onFocus: () => {}, onDraw: () => {}, ...options };
+  opts = { mode: "add", onAdd: () => {}, onFocus: () => {}, onDraw: () => {}, onCapture: () => {}, ...options };
   const bar = $("#cmdbar");
   bar.hidden = false;
   bar.classList.toggle("is-connect", Boolean(opts.connect));
@@ -37,6 +38,18 @@ export function openPalette(options = {}) {
   input.placeholder = opts.connect ? t("palette.connect") : t("palette.add");
   active = 0;
   render();
+  // open at the pressed point; the phone breakpoint owns its own bottom-sheet anchor
+  if (opts.at && window.innerWidth > 720) {
+    const w = bar.offsetWidth;
+    const h = bar.offsetHeight;
+    bar.style.left = `${Math.min(Math.max(8, opts.at.x), window.innerWidth - w - 8)}px`;
+    bar.style.top = `${Math.min(Math.max(8, opts.at.y), window.innerHeight - h - 8)}px`;
+    bar.classList.add("is-at-point");
+  } else {
+    bar.style.left = "";
+    bar.style.top = "";
+    bar.classList.remove("is-at-point");
+  }
   input.focus();
   input.select();
 }
@@ -68,6 +81,8 @@ export function runPaletteActive() {
   if (row.kind === "add") {
     if (row.type === "draw") actions.onDraw();
     else actions.onAdd(row.type, actions.connect);
+  } else if (row.kind === "capture") {
+    actions.onCapture(row.text);
   } else {
     actions.onFocus(row.id);
   }
@@ -109,8 +124,12 @@ function render() {
     (itemLabel(i) + " " + itemDesc(i) + " " + i.key).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const cardMatches = opts.mode === "search" || query.trim() ? searchCards(query) : [];
+  // capture: typed text becomes a new Spark board; first only when it matches no add item
+  const capture = query.trim() && opts.mode !== "connect" ? [{ kind: "capture", text: query.trim(), label: t("palette.capture"), desc: query.trim(), tint: "accent" }] : [];
   rows = [
+    ...(addMatches.length ? [] : capture),
     ...addMatches.map((i) => ({ ...i, kind: "add" })),
+    ...(addMatches.length ? capture : []),
     ...(query.trim() && cardMatches.length ? [{ kind: "group", label: t("palette.onBoard") }] : []),
     ...cardMatches.map((c) => ({ ...c, label: primaryText(c.card) || t("app.untitled"), tint: TINTS[c.card.type] || "text-2" })),
   ];
@@ -127,10 +146,12 @@ function render() {
       if (row.kind === "group") return `<div class="cmd-group">${escapeHtml(row.label)}</div>`;
       const isCard = row.kind === "card";
       const dot = `<span class="dot" style="background:var(--tint-${row.tint})"></span>`;
+      const label = isCard ? row.card.type : row.label || itemLabel(row);
+      const desc = isCard ? row.snippet : row.desc ?? itemDesc(row);
       return `<button class="cmd-row${i === active ? " is-active" : ""}" data-row="${i}">
         ${dot}
-        <span class="cmd-label">${escapeHtml(isCard ? row.card.type : itemLabel(row))}</span>
-        <span class="desc">${escapeHtml(isCard ? row.snippet : itemDesc(row))}</span>
+        <span class="cmd-label">${escapeHtml(label)}</span>
+        <span class="desc">${escapeHtml(desc)}</span>
       </button>`;
     })
     .join("");
@@ -157,6 +178,15 @@ export function initPalette() {
     active = Number(row.dataset.row);
     runPaletteActive();
   });
+  // Any press outside the bar dismisses it (double-click on the canvas opens it, so the next press lands elsewhere).
+  // ponytail: document-level capture — a target inside #cmdbar keeps the bar open.
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (opts && !e.target.closest("#cmdbar")) closePalette();
+    },
+    true,
+  );
 }
 
 export const addItemFor = (type) => ADD_ITEMS.find((i) => i.type === type);

@@ -1,6 +1,6 @@
 [package]
 name = "bloom"
-version = "0.1.0"
+version = "0.1.1"
 description = "Bloom — a canvas for developing YouTube videos"
 edition = "2021"
 

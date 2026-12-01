@@ -18,6 +18,8 @@ export async function renderProjects() {
   if (!host) return;
   const visible = filterRows();
   host.className = ui.view === "board" ? "board" : ui.view === "nodes" ? "project-nodes" : "project-list";
+  const page = host.closest(".start-page");
+  if (page) page.dataset.stage = ui.view;
   $$("[data-projects-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.projectsView === ui.view));
   if (ui.view === "nodes") {
     host.innerHTML = nodesView(visible);
@@ -47,8 +49,9 @@ export async function renderProjects() {
 
 function boardCard(p) {
   return `<button class="board-card" draggable="true" data-project="${p.id}" data-board-id="${p.id}">
-    <span class="board-name" dir="auto">${escapeHtml(p.name)}</span>
+    <span class="board-top"><span class="dot" aria-hidden="true"></span><span class="board-name" dir="auto">${escapeHtml(p.name)}</span></span>
     <span class="board-meta">${t("projects.cards", { n: p.cardCount })}${t("projects.metaJoin")}${ago(p.updatedAt)}</span>
+    <span class="row-more board-more" data-more="${p.id}" role="button" tabindex="-1" aria-label="${t("menu.more")}">⋯</span>
   </button>`;
 }
 
@@ -71,22 +74,30 @@ function nodePositions(rows) {
   const m = nodeMetrics();
   // a phone shows one column in order; saved desktop coordinates are not a place on a phone
   const saved = m.cols === 1 ? {} : settings.projectsNodes || {};
+  const box = m.cols === 1 ? null : stageBox();
+  const clampX = (v) => (box ? Math.max(0, Math.min(v, box.w - m.w)) : Math.max(0, v));
+  const clampY = (v) => (box ? Math.max(0, Math.min(v, box.h - m.h)) : Math.max(0, v));
   return rows.map((p, i) => {
     const at = saved[p.id];
     const x = Array.isArray(at) ? at[0] : (i % m.cols) * (m.w + m.gapX);
     const y = Array.isArray(at) ? at[1] : Math.floor(i / m.cols) * (m.h + m.gapY);
-    return { p, x, y, w: m.w, h: m.h };
+    return { p, x: clampX(x), y: clampY(y), w: m.w, h: m.h };
   });
+}
+
+// the stage is the window now; every position is clamped into it
+function stageBox() {
+  const host = $("#project-list");
+  if (!host) return null;
+  const w = host.clientWidth;
+  const h = host.clientHeight;
+  return w > 40 && h > 40 ? { w, h } : null;
 }
 
 function nodesView(rows) {
   lastNodes = nodePositions(rows);
   if (!lastNodes.length) return `<p class="empty-hint">${t("projects.nodesEmpty")}</p>`;
-  const height = Math.max(...lastNodes.map((n) => n.y)) + lastNodes[0].h + 40;
-  const width = Math.max(...lastNodes.map((n) => n.x)) + lastNodes[0].w + 40;
-  return `<div class="nodes-world" style="height:${height}px;width:${width}px">${lastNodes
-    .map(({ p, x, y, w }) => nodeCard(p, x, y, w))
-    .join("")}</div>`;
+  return `<div class="nodes-world">${lastNodes.map(({ p, x, y, w }) => nodeCard(p, x, y, w)).join("")}</div>`;
 }
 
 function nodeCard(p, x, y, w = NODE.w) {
@@ -190,6 +201,34 @@ export async function newBoard(templateId = "blank", onOpen) {
   return created;
 }
 
+// one idea, one keystroke: name only, Spark status, no template, no navigation
+export async function quickSpark(name) {
+  const title = String(name || "").trim();
+  if (!title) return null;
+  if (!invoke) return errorToast(t("toast.needsApp"));
+  const created = await invoke("create_project", { name: title, status: "Spark" });
+  const spot = freeSlot();
+  if (spot) await saveSettings({ projectsNodes: { ...(settings.projectsNodes || {}), [created.id]: spot } });
+  await renderProjects();
+  toast({ text: t("toast.captured", { name: title }) });
+  return created;
+}
+
+// first empty grid cell, so capturing never reshuffles the nodes map
+function freeSlot() {
+  const m = nodeMetrics();
+  if (m.cols === 1) return null;
+  const box = stageBox();
+  const taken = new Set(lastNodes.map((n) => `${Math.round(n.x)},${Math.round(n.y)}`));
+  for (let i = 0; i < 500; i++) {
+    const x = (i % m.cols) * (m.w + m.gapX);
+    const y = Math.floor(i / m.cols) * (m.h + m.gapY);
+    if (box && (x > box.w - m.w || y > box.h - m.h)) return null;
+    if (!taken.has(`${x},${y}`)) return [x, y];
+  }
+  return null;
+}
+
 export async function pickTemplate() {
   const body = document.createElement("div");
   body.className = "template-grid";
@@ -269,7 +308,13 @@ export function initProjects({ onOpen, onNew }) {
       return;
     }
     const row = e.target.closest("[data-project]");
-    if (row) openProject(row.dataset.project, onOpen);
+    if (!row) return;
+    // ctrl+click on a node trashes it straight away (undo lives in the toast)
+    if (ui.view === "nodes" && (e.ctrlKey || e.metaKey) && !row.classList.contains("is-trashed")) {
+      deleteProject(row.dataset.project);
+      return;
+    }
+    openProject(row.dataset.project, onOpen);
   });
 
   // node view: drag a node to move it, click (no movement) to open
@@ -288,10 +333,19 @@ export function initProjects({ onOpen, onNew }) {
     const dy = e.clientY - nodeDrag.sy;
     if (!nodeDrag.moved && Math.hypot(dx, dy) < 4) return;
     nodeDrag.moved = true;
-    nodeDrag.dx = dx;
-    nodeDrag.dy = dy;
+    const box = stageBox();
+    const cw = nodeDrag.card.offsetWidth;
+    const ch = nodeDrag.card.offsetHeight;
+    let x = nodeDrag.ox + dx;
+    let y = nodeDrag.oy + dy;
+    if (box) {
+      x = Math.max(0, Math.min(x, box.w - cw));
+      y = Math.max(0, Math.min(y, box.h - ch));
+    }
+    nodeDrag.x = Math.round(x);
+    nodeDrag.y = Math.round(y);
     nodeDrag.card.classList.add("is-dragging");
-    nodeDrag.card.style.transform = `translate(${nodeDrag.ox + dx}px,${nodeDrag.oy + dy}px)`;
+    nodeDrag.card.style.transform = `translate(${nodeDrag.x}px,${nodeDrag.y}px)`;
   });
   host.addEventListener("pointerup", async () => {
     if (!nodeDrag) return;
@@ -300,8 +354,8 @@ export function initProjects({ onOpen, onNew }) {
     d.card.classList.remove("is-dragging");
     if (!d.moved) return;
     ignoreClickUntil = Date.now() + 300;
-    const x = Math.max(0, Math.round(d.ox + d.dx));
-    const y = Math.max(0, Math.round(d.oy + d.dy));
+    const x = Math.max(0, d.x ?? Math.round(d.ox + d.dx));
+    const y = Math.max(0, d.y ?? Math.round(d.oy + d.dy));
     await saveSettings({ projectsNodes: { ...(settings.projectsNodes || {}), [d.id]: [x, y] } });
     renderProjects();
   });
@@ -318,12 +372,23 @@ export function initProjects({ onOpen, onNew }) {
     if (card) e.dataTransfer.setData("text/plain", card.dataset.boardId);
   });
   host.addEventListener("dragover", (e) => {
-    if (e.target.closest("[data-drop-status]")) e.preventDefault();
+    const col = e.target.closest("[data-drop-status]");
+    if (!col) return;
+    e.preventDefault();
+    if (!col.classList.contains("is-over")) {
+      $$(".board-col.is-over").forEach((c) => c.classList.remove("is-over"));
+      col.classList.add("is-over");
+    }
+  });
+  host.addEventListener("dragleave", (e) => {
+    const col = e.target.closest("[data-drop-status]");
+    if (col && !col.contains(e.relatedTarget)) col.classList.remove("is-over");
   });
   host.addEventListener("drop", async (e) => {
     const col = e.target.closest("[data-drop-status]");
     if (!col) return;
     e.preventDefault();
+    $$(".board-col.is-over").forEach((c) => c.classList.remove("is-over"));
     const id = e.dataTransfer.getData("text/plain");
     if (!id) return;
     await invoke("set_project_status", { id, status: col.dataset.dropStatus });
@@ -337,6 +402,14 @@ export function initProjects({ onOpen, onNew }) {
       renderProjects();
     }),
   );
+
+  // the stage is the window: a resize can strand saved coordinates outside it
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    if (ui.view !== "nodes") return;
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => renderProjects());
+  });
 
   $("#project-search")?.addEventListener("input", (e) => {
     ui.query = e.target.value;
@@ -356,6 +429,19 @@ export function initProjects({ onOpen, onNew }) {
   );
 
   $("#new-board")?.addEventListener("click", () => pickTemplate());
+
+  // capture bar: type, Enter, keep typing
+  const capture = $("#capture-input");
+  capture?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const value = capture.value;
+      capture.value = "";
+      quickSpark(value);
+    } else if (e.key === "Escape") {
+      capture.blur();
+    }
+  });
   document.addEventListener("bloom:new-board", (e) => onNew(e.detail));
   document.addEventListener("bloom:projects-changed", () => renderProjects());
   $("#import-bloom")?.addEventListener("click", () => importBloom(onOpen));

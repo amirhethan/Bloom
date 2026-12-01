@@ -5,7 +5,7 @@ import { project as seedProject, viewport as seedViewport, frame as seedFrame, c
 const invokeFn = window.__TAURI__?.core?.invoke;
 export const invoke = invokeFn ? (cmd, args) => invokeFn(cmd, args) : null;
 
-export const STATUSES = ["Spark", "Outlined", "Scripted", "Filmed", "Edited", "Published"];
+export const STATUSES = ["Spark", "Outlined", "Scripted", "Produced", "Published"];
 export const HOOK_STYLES = ["question", "bold claim", "story", "pattern interrupt"];
 export const SNAP_GRID = 8;
 export const SHAPE_COLORS = ["pen", "accent", "accent-soft", "shot", "titles", "thumb"];

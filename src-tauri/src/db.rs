@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 pub fn open(path: &Path) -> Result<Connection, String> {
     if let Some(dir) = path.parent() {
@@ -139,6 +139,15 @@ fn migrate(conn: &Connection, version: i64) -> Result<(), String> {
              PRAGMA user_version = 3;",
         )
         .map_err(|e| format!("migrate v3 indexes: {e}"))?;
+    }
+
+    // v4: five stages — filming and editing are one "Produced" stage now
+    if version < 4 {
+        conn.execute_batch(
+            "UPDATE projects SET status = 'Produced' WHERE status IN ('Filmed', 'Edited');
+             PRAGMA user_version = 4;",
+        )
+        .map_err(|e| format!("migrate v4: {e}"))?;
     }
 
     Ok(())

@@ -132,8 +132,8 @@ export const projects = [
   },
   { id: "p_phone", name: "Seven Days Without a Phone", status: "Scripted", meta: "14 cards · edited 4 days ago" },
   { id: "p_frame", name: "The Frame That Sells", status: "Spark", meta: "3 cards · edited 1 week ago" },
-  { id: "p_edit", name: "Editing My First 100 Videos", status: "Filmed", meta: "22 cards · edited 2 weeks ago" },
+  { id: "p_edit", name: "Editing My First 100 Videos", status: "Produced", meta: "22 cards · edited 2 weeks ago" },
   { id: "p_notes", name: "Why Notes Die", status: "Published", meta: "11 cards · edited 3 weeks ago" },
 ];
 
-export const statuses = ["Spark", "Outlined", "Scripted", "Filmed", "Edited", "Published"];
+export const statuses = ["Spark", "Outlined", "Scripted", "Produced", "Published"];

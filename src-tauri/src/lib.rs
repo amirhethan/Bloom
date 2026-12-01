@@ -162,7 +162,10 @@ pub fn run() {
                 let x = read_setting(&conn, "window.x").and_then(|v| v.parse::<f64>().ok());
                 let y = read_setting(&conn, "window.y").and_then(|v| v.parse::<f64>().ok());
                 if let (Some(x), Some(y)) = (x, y) {
-                    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+                    // -32000 is the Windows sentinel for a minimized window; restoring it hides the app
+                    if x > -30000.0 && y > -30000.0 {
+                        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+                    }
                 }
                 let events = handle.clone();
                 window.on_window_event(move |event| match event {
@@ -174,6 +177,10 @@ pub fn run() {
                         };
                     }
                     tauri::WindowEvent::Moved(pos) => {
+                        // a minimized window reports -32000: never persist that as the next position
+                        if pos.x <= -30000 || pos.y <= -30000 {
+                            return;
+                        }
                         let state: tauri::State<AppState> = events.state();
                         if let Ok(conn) = state.db.lock() {
                             write_setting(&conn, "window.x", &pos.x.to_string());

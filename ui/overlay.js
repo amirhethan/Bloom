@@ -23,6 +23,8 @@ const HOTKEYS = [
   ["Space + drag", "tool.pan"],
   ["Wheel", "cheat.wheel"],
   ["Ctrl+wheel", "cheat.alwaysZoom"],
+  ["Ctrl+Space+click", "cheat.zoomIn"],
+  ["Alt+Space+click", "cheat.zoomOut"],
   ["Ctrl+A", "cheat.selectAll"],
   ["Shift/⌘ click", "cheat.addSelection"],
   ["Arrows", "cheat.nudge1"],
