@@ -1,0 +1,1331 @@
+/* Bloom — Android. Every rule is scoped to html[data-platform="android"], so the desktop
+   app and the narrow-window (720px) block keep their own geometry. Logical properties for
+   chrome; env() insets only matter once boot.js adds viewport-fit=cover. */
+
+html[data-platform="android"] body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ───────────── insets and touch sizing ───────────── */
+
+html[data-platform="android"] .tl {
+  inset-inline-start: calc(env(safe-area-inset-left, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+}
+
+html[data-platform="android"] .icon-btn,
+html[data-platform="android"] .modal-close {
+  width: 48px;
+  height: 48px;
+}
+
+html[data-platform="android"] .btn {
+  height: 48px;
+  font-size: 14px;
+}
+
+html[data-platform="android"] .btn-small {
+  height: 40px;
+}
+
+html[data-platform="android"] .input {
+  height: 48px;
+  font-size: 16px; /* below 16px Android zooms the page when a field takes focus */
+}
+
+html[data-platform="android"] .field {
+  min-height: 52px;
+  font-size: 14px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* a 180px control next to a label leaves the label nothing at 360px wide */
+html[data-platform="android"] .field > .input,
+html[data-platform="android"] .field > .key-row {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+html[data-platform="android"] .select-small {
+  height: 48px;
+}
+
+html[data-platform="android"] .template-grid {
+  grid-template-columns: 1fr;
+}
+
+/* Desktop-only entries. Ask shells out to curl and the data/log folders are Windows paths. */
+html[data-platform="android"] #ai-btn,
+html[data-platform="android"] .about-actions #open-data,
+html[data-platform="android"] .about-actions #open-logs {
+  display: none;
+}
+
+/* ───────────── sheets: the modal, restyled ───────────── */
+
+html[data-platform="android"] .modal-scrim {
+  background: #000;
+  opacity: 0.55;
+}
+
+html[data-platform="android"] .modal-card {
+  inset-inline: 0;
+  inset-block-start: auto;
+  bottom: 0;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  max-height: calc(92dvh - env(safe-area-inset-top, 0px));
+  border-radius: 18px 18px 0 0;
+  border-bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: transform 180ms ease-out;
+}
+
+html[data-platform="android"] .modal-card.is-full {
+  inset-block-start: 0;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html[data-platform="android"] .modal-head {
+  padding: 4px 8px 4px 18px;
+  min-height: 56px;
+}
+
+html[data-platform="android"] .modal-head h2 {
+  font-size: 16px;
+}
+
+html[data-platform="android"] .modal-body {
+  min-height: 0;
+  padding: 4px 18px 16px;
+  font-size: 14px;
+}
+
+html[data-platform="android"] .modal-foot {
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-platform="android"] .modal-foot .btn {
+  flex: 1;
+}
+
+html[data-platform="android"] .sheet-grip {
+  position: relative;
+  height: 22px;
+  flex: none;
+  touch-action: none;
+}
+
+html[data-platform="android"] .sheet-grip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 9px;
+  width: 36px;
+  height: 4px;
+  margin: auto;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+html[data-platform="android"] .sheet-inner {
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ───────────── menus become sheets ───────────── */
+
+html[data-platform="android"] .menu {
+  inset-inline: 0 !important;
+  inset-block-start: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0;
+  top: auto !important;
+  min-width: 0;
+  width: 100%;
+  max-height: 74dvh;
+  overflow-y: auto;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0;
+  border-bottom: 0;
+}
+
+html[data-platform="android"] .menu-row {
+  height: 52px;
+  font-size: 15px;
+}
+
+/* no keyboard on the phone: a shortcut hint is noise */
+html[data-platform="android"] .menu-row kbd {
+  display: none;
+}
+
+/* ───────────── command bar as a bottom sheet at every width ───────────── */
+
+html[data-platform="android"] .cmdbar {
+  inset-inline: 8px;
+  left: 8px !important;
+  right: 8px !important;
+  top: auto !important;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  width: auto;
+  transform: none !important;
+  max-height: 74dvh;
+  border-radius: 18px;
+}
+
+html[data-platform="android"] .cmd-input-row {
+  height: 56px;
+}
+
+html[data-platform="android"] .cmd-input-row input {
+  font-size: 16px;
+}
+
+html[data-platform="android"] .cmd-list {
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+html[data-platform="android"] .cmd-row {
+  height: 52px;
+  font-size: 15px;
+}
+
+/* ───────────── drawers own the width ───────────── */
+
+html[data-platform="android"] .drawer {
+  width: 100%;
+  inset-inline: 0;
+  border-inline-start: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: none;
+}
+
+html[data-platform="android"] .drawer.is-open {
+  transform: none;
+}
+
+/* ───────────── toasts clear the bottom chrome ───────────── */
+
+html[data-platform="android"] .toasts {
+  inset-inline: 10px;
+  left: 10px;
+  right: 10px;
+  transform: none;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  align-items: stretch;
+}
+
+html[data-platform="android"] .toast-text {
+  max-width: none;
+}
+
+/* ═════════════ phases 2–5 ═════════════ */
+
+html[data-platform="android"] {
+  --ach-top: calc(56px + env(safe-area-inset-top, 0px));
+  --ach-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ───────────── desktop chrome a phone does not use ───────────── */
+
+html[data-platform="android"] .tl,
+html[data-platform="android"] .tr,
+html[data-platform="android"] .toolbar,
+html[data-platform="android"] .context-bar,
+html[data-platform="android"] #minimap,
+html[data-platform="android"] #zoom-btn,
+html[data-platform="android"] #snap-indicator,
+html[data-platform="android"] #empty-hint,
+html[data-platform="android"] .start-page,
+html[data-platform="android"] .script-page,
+html[data-platform="android"] .script-tr {
+  display: none !important;
+}
+
+/* a finger has no hover: pins and hover affordances must never stick after a tap */
+html[data-platform="android"] .card .pin {
+  display: none !important;
+}
+
+html[data-platform="android"] .card:hover::after,
+html[data-platform="android"] .frame:hover .frame-resize {
+  opacity: 0;
+  visibility: hidden;
+}
+
+html[data-platform="android"] #viewport {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ───────────── home: list, chips, sticky capture ───────────── */
+
+html[data-platform="android"] #screen-start {
+  overflow: hidden;
+}
+
+html[data-platform="android"] .ah {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html[data-platform="android"] .ah-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px 6px 6px 16px;
+}
+
+html[data-platform="android"] .ah-brand {
+  flex: 1;
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+html[data-platform="android"] .ah-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+}
+
+html[data-platform="android"] .ah-icon .ic {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+html[data-platform="android"] .ah-search {
+  padding: 0 12px 6px;
+}
+
+html[data-platform="android"] .ah-search[hidden] {
+  display: none;
+}
+
+html[data-platform="android"] .ah-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+html[data-platform="android"] .ah-chips {
+  display: flex;
+  gap: 8px;
+  padding: 4px 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-platform="android"] .ah-chips::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-platform="android"] .ah-chip {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ah-chip.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+html[data-platform="android"] .ah-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 12px calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-platform="android"] .ah-empty {
+  margin: 48px 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+html[data-platform="android"] .ah-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name pill more"
+    "meta meta more";
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 68px;
+  margin-bottom: 8px;
+  padding: 10px 4px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+html[data-platform="android"] .ah-row.is-current {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+html[data-platform="android"] .ah-row-name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ah-flag {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .ah-pill {
+  grid-area: pill;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ah-pill.is-spark {
+  color: var(--text-muted);
+}
+
+html[data-platform="android"] .ah-row-meta {
+  grid-area: meta;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+html[data-platform="android"] .ah-row-more {
+  grid-area: more;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--text-2);
+  font-size: 18px;
+}
+
+/* board view: swipeable columns, no drag-and-drop */
+html[data-platform="android"] .ah-list.is-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 78%;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+}
+
+html[data-platform="android"] .ah-col {
+  padding-inline-end: 4px;
+  scroll-snap-align: start;
+}
+
+html[data-platform="android"] .ah-col-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 2px 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .ah-bcard {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+html[data-platform="android"] .ah-bcard-name {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ah-bcard-meta,
+html[data-platform="android"] .ah-col-empty {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+html[data-platform="android"] .ah-capture {
+  position: fixed;
+  inset-inline: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+html[data-platform="android"] .ah-capture .ah-input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+}
+
+html[data-platform="android"] .ah-send {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+html[data-platform="android"] .ah-send .ic {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ───────────── canvas chrome ───────────── */
+
+html[data-platform="android"] .ach-top {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--ach-top);
+  padding: env(safe-area-inset-top, 0px) calc(4px + env(safe-area-inset-right, 0px)) 0
+    calc(4px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(var(--bg) 72%, rgb(18 18 17 / 0));
+}
+
+html[data-platform="android"] .ach-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 2px;
+}
+
+html[data-platform="android"] .ach-name {
+  max-width: 52vw;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ach-pill {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+}
+
+html[data-platform="android"] .ach-save .ic {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-platform="android"] .ach-save[data-state="saving"] .ic {
+  stroke: var(--text-muted);
+}
+
+html[data-platform="android"] .ach-save[data-state="error"] .ic {
+  stroke: var(--tint-titles);
+}
+
+html[data-platform="android"] .ach-icon {
+  flex: none;
+  width: 44px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+}
+
+html[data-platform="android"] .ach-icon:disabled,
+html[data-platform="android"] .ach-act:disabled {
+  opacity: 0.35;
+}
+
+html[data-platform="android"] .ach-icon .ic,
+html[data-platform="android"] .ach-add .ic {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-platform="android"] .ach-bottom {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--ach-bottom);
+  padding: 0 calc(6px + env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
+    calc(6px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(rgb(18 18 17 / 0), var(--bg) 32%);
+}
+
+html[data-platform="android"] .ach-seg {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+html[data-platform="android"] .ach-seg-btn {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ach-seg-btn.is-active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+html[data-platform="android"] .ach-add {
+  flex: 1;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-inline-start: 2px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* the bottom action bar replaces the floating context bar */
+html[data-platform="android"] .ach-sel,
+html[data-platform="android"] .ach-multi,
+html[data-platform="android"] .ach-connect {
+  position: fixed;
+  inset-inline: 8px;
+  bottom: calc(var(--ach-bottom) + 4px);
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html[data-platform="android"] .ach-sel::-webkit-scrollbar,
+html[data-platform="android"] .ach-multi::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-platform="android"] .ach-sel[hidden],
+html[data-platform="android"] .ach-multi[hidden],
+html[data-platform="android"] .ach-connect[hidden] {
+  display: none;
+}
+
+html[data-platform="android"] .ach-act {
+  flex: none;
+  height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ach-act.is-danger {
+  color: var(--tint-titles);
+}
+
+html[data-platform="android"] .ach-act.is-primary {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+html[data-platform="android"] .ach-count {
+  flex: none;
+  padding-inline: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ach-connect-text {
+  flex: 1;
+  padding-inline-start: 12px;
+  color: var(--text-body);
+  font-size: 14px;
+}
+
+html[data-platform="android"] .ach-connect-cancel {
+  flex: none;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ach-resize {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 29;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-border);
+  background: rgb(18 18 17 / 0.55);
+  touch-action: none;
+}
+
+/* the visible corner is small; the 48px box is just the hit area */
+html[data-platform="android"] .ach-resize::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 14px;
+  height: 14px;
+  border-inline-end: 2px solid var(--accent);
+  border-block-end: 2px solid var(--accent);
+  border-end-end-radius: 4px;
+}
+
+html[data-platform="android"] .ach-resize[hidden] {
+  display: none;
+}
+
+html[data-platform="android"] .ach-empty {
+  position: fixed;
+  inset-inline: 32px;
+  top: 46%;
+  z-index: 20;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+
+html[data-platform="android"] .ach-empty[hidden] {
+  display: none;
+}
+
+html[data-platform="android"] .ach-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-platform="android"] .ach-grid-item {
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+}
+
+/* ───────────── sheet rows shared by home and canvas ───────────── */
+
+html[data-platform="android"] .sh-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-platform="android"] .sh-row {
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+}
+
+html[data-platform="android"] .sh-row.is-active {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+html[data-platform="android"] .sh-primary {
+  min-height: 52px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html[data-platform="android"] .sh-label {
+  padding: 10px 2px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .sh-move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+html[data-platform="android"] .sh-chip {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+}
+
+html[data-platform="android"] .sh-chip.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ───────────── card editor sheet ───────────── */
+
+html[data-platform="android"] .ed-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-platform="android"] .ed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-platform="android"] .ed-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .ed-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+html[data-platform="android"] .ed-input:focus {
+  border-color: var(--accent-border);
+  outline: none;
+}
+
+html[data-platform="android"] textarea.ed-input {
+  line-height: 1.5;
+}
+
+html[data-platform="android"] .ed-count {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+html[data-platform="android"] .ed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-platform="android"] .ed-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ed-chip.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+html[data-platform="android"] .ed-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-platform="android"] .ed-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-platform="android"] .ed-star {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
+html[data-platform="android"] .ed-star.is-chosen {
+  border-color: var(--accent-border);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+html[data-platform="android"] .ed-add {
+  min-height: 48px;
+  border: 1px dashed var(--dashed);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+}
+
+html[data-platform="android"] .ed-image-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html[data-platform="android"] .ed-image-note {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ed-done {
+  position: sticky;
+  bottom: 0;
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ───────────── script view ───────────── */
+
+html[data-platform="android"] #screen-script {
+  overflow: hidden;
+}
+
+html[data-platform="android"] .ascr {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html[data-platform="android"] .ascr-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-platform="android"] .ascr-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-platform="android"] .ascr-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-platform="android"] .ascr-stats {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+html[data-platform="android"] .ascr-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 16px calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-platform="android"] .ascr-block {
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-platform="android"] .ascr-block-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .ascr-block.is-hook .ascr-label {
+  color: var(--tint-hook);
+}
+
+html[data-platform="android"] .ascr-text {
+  margin: 0;
+  color: var(--text-script);
+  font-size: 18px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+html[data-platform="android"] .ascr-minis {
+  margin-top: 10px;
+}
+
+html[data-platform="android"] .ascr-minis > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 13px;
+  list-style: none;
+}
+
+html[data-platform="android"] .ascr-minis > summary::-webkit-details-marker {
+  display: none;
+}
+
+html[data-platform="android"] .ascr-minis > summary::before {
+  content: "＋";
+  margin-inline-end: 8px;
+  color: var(--text-muted);
+}
+
+html[data-platform="android"] .ascr-minis[open] > summary::before {
+  content: "−";
+}
+
+html[data-platform="android"] .ascr-mini {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text-body);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+}
+
+html[data-platform="android"] .ascr-mini-type {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-platform="android"] .ascr-block-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+html[data-platform="android"] .ascr-mini-act {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ascr-mini-act.is-danger {
+  color: var(--tint-titles);
+}
+
+html[data-platform="android"] .ascr-off {
+  margin-top: 18px;
+}
+
+html[data-platform="android"] .ascr-off-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+html[data-platform="android"] .ascr-off-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+html[data-platform="android"] .ascr-empty {
+  margin: 40px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+html[data-platform="android"] .ascr-bar {
+  position: fixed;
+  inset-inline: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+}
+
+html[data-platform="android"] .ascr-btn {
+  flex: 1;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+html[data-platform="android"] .ascr-btn.is-accent {
+  border: 0;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+/* ───────────── pen bar: one scrollable row above the bottom bar ───────────── */
+
+html[data-platform="android"] .pen-popover {
+  inset-inline: 8px;
+  left: 8px;
+  right: 8px;
+  top: auto;
+  bottom: calc(var(--ach-bottom) + 4px);
+  transform: none;
+  width: auto;
+  max-width: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 6px;
+  overflow: visible;
+  padding: 8px;
+  border-radius: 16px;
+}
+
+html[data-platform="android"] .pen-popover > * {
+  flex: none;
+}
+
+html[data-platform="android"] .pen-popover button,
+html[data-platform="android"] .pen-tool,
+html[data-platform="android"] .swatch,
+html[data-platform="android"] .pen-width {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* ───────────── teleprompter ───────────── */
+
+html[data-platform="android"] .prompter-bar button {
+  min-width: 56px;
+  min-height: 52px;
+  font-size: 14px;
+}
+
+html[data-platform="android"] .prompter-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding: 8px calc(8px + env(safe-area-inset-left, 0px)) 8px calc(8px + env(safe-area-inset-right, 0px));
+}
+
+html[data-platform="android"] .prompter-speed input {
+  height: 44px;
+}
+
+html[data-platform="android"] .prompter-text {
+  font-size: clamp(28px, 9vw, 44px);
+  line-height: 1.35;
+}
+
+/* ───────────── hints are touch hints on a phone ───────────── */
+
+html[data-platform="android"] #hints kbd,
+html[data-platform="android"] .cheat-grid,
+html[data-platform="android"] #shortcuts-btn {
+  display: none;
+}
