@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 pub fn open(path: &Path) -> Result<Connection, String> {
     if let Some(dir) = path.parent() {
@@ -148,6 +148,32 @@ fn migrate(conn: &Connection, version: i64) -> Result<(), String> {
              PRAGMA user_version = 4;",
         )
         .map_err(|e| format!("migrate v4: {e}"))?;
+    }
+
+    // v5: category hubs for the nodes view — many-to-many, never a board
+    if version < 5 {
+        conn.execute_batch(
+            r#"
+            BEGIN;
+            CREATE TABLE IF NOT EXISTS categories (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                color TEXT NOT NULL DEFAULT '#7FB2E5',
+                x REAL NOT NULL DEFAULT 0,
+                y REAL NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS category_boards (
+                category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+                project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                PRIMARY KEY (category_id, project_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_catboards_project ON category_boards(project_id);
+            PRAGMA user_version = 5;
+            COMMIT;
+            "#,
+        )
+        .map_err(|e| format!("migrate v5: {e}"))?;
     }
 
     Ok(())

@@ -536,6 +536,153 @@ pub fn put_settings(state: State<'_, AppState>, patch: Value) -> Result<(), Stri
     Ok(())
 }
 
+/* ───────────── categories: nodes-view hubs, not boards ───────────── */
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryRow {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+    pub x: f64,
+    pub y: f64,
+    pub boards: Vec<String>,
+}
+
+fn category_row(conn: &Connection, id: &str) -> Result<Option<CategoryRow>, String> {
+    let base = conn
+        .query_row(
+            "SELECT id, name, color, x, y FROM categories WHERE id = ?1",
+            params![id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, f64>(3)?,
+                    r.get::<_, f64>(4)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let Some((id, name, color, x, y)) = base else {
+        return Ok(None);
+    };
+    let mut stmt = conn
+        .prepare(
+            "SELECT cb.project_id FROM category_boards cb
+             JOIN projects p ON p.id = cb.project_id
+             WHERE cb.category_id = ?1 AND p.deleted_at IS NULL
+             ORDER BY p.updated_at DESC",
+        )
+        .map_err(|e| e.to_string())?;
+    let boards = stmt
+        .query_map(params![id], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(Some(CategoryRow { id, name, color, x, y, boards }))
+}
+
+#[tauri::command]
+pub fn list_categories(state: State<'_, AppState>) -> Result<Vec<CategoryRow>, String> {
+    let conn = lock_db(&state)?;
+    let mut stmt = conn
+        .prepare("SELECT id, name, color, x, y FROM categories ORDER BY created_at ASC")
+        .map_err(|e| e.to_string())?;
+    let ids = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for id in ids {
+        if let Some(row) = category_row(&conn, &id)? {
+            out.push(row);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn create_category(
+    state: State<'_, AppState>,
+    name: String,
+    color: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+) -> Result<CategoryRow, String> {
+    let conn = lock_db(&state)?;
+    let id = new_id("c");
+    let color = color.unwrap_or_else(|| "#7FB2E5".to_string());
+    conn.execute(
+        "INSERT INTO categories (id, name, color, x, y, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![id, name.trim(), color, x.unwrap_or(0.0), y.unwrap_or(0.0), now_ms()],
+    )
+    .map_err(|e| e.to_string())?;
+    category_row(&conn, &id)?.ok_or_else(|| "category vanished after insert".to_string())
+}
+
+#[tauri::command]
+pub fn update_category(
+    state: State<'_, AppState>,
+    id: String,
+    name: Option<String>,
+    color: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+) -> Result<(), String> {
+    let conn = lock_db(&state)?;
+    if let Some(name) = name {
+        conn.execute("UPDATE categories SET name = ?2 WHERE id = ?1", params![id, name.trim()])
+            .map_err(|e| e.to_string())?;
+    }
+    if let Some(color) = color {
+        conn.execute("UPDATE categories SET color = ?2 WHERE id = ?1", params![id, color])
+            .map_err(|e| e.to_string())?;
+    }
+    if x.is_some() || y.is_some() {
+        conn.execute(
+            "UPDATE categories SET x = COALESCE(?2, x), y = COALESCE(?3, y) WHERE id = ?1",
+            params![id, x, y],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn join_category(state: State<'_, AppState>, id: String, project_id: String) -> Result<(), String> {
+    let conn = lock_db(&state)?;
+    conn.execute(
+        "INSERT OR IGNORE INTO category_boards (category_id, project_id) VALUES (?1, ?2)",
+        params![id, project_id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn leave_category(state: State<'_, AppState>, id: String, project_id: String) -> Result<(), String> {
+    let conn = lock_db(&state)?;
+    conn.execute(
+        "DELETE FROM category_boards WHERE category_id = ?1 AND project_id = ?2",
+        params![id, project_id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// a category is only grouping: dropping it never touches a board
+#[tauri::command]
+pub fn delete_category(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let conn = lock_db(&state)?;
+    conn.execute("DELETE FROM categories WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /* ───────────── attachments ───────────── */
 
 /// Saves bytes under app-data/attachments/<sha256>.<ext>, deduped by hash.

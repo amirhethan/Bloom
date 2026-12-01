@@ -1856,55 +1856,20 @@ html[lang="fa"] .lang-btn-text { letter-spacing: 0 !important; font-size: 12px; 
   border-radius: 0;
 }
 .start-page .empty-hint { margin: 24px; }
-.nodes-world { position: absolute; inset: 0; }
-.node-card {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 264px;
-  padding: 14px 16px 16px;
-  background: var(--card);
+/* the nodes view is one canvas: boards are dots, categories are hubs */
+.nodes-canvas { position: absolute; inset: 0; display: block; cursor: grab; touch-action: none; }
+.nodes-canvas:active { cursor: grabbing; }
+.cat-swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.cat-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
   border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  cursor: grab;
-  user-select: none;
-  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  background: var(--sw);
+  cursor: pointer;
+  padding: 0;
 }
-.node-card { --tint: var(--accent); }
-.node-card:hover { border-color: var(--border-strong); }
-.node-card.is-current { border-color: var(--accent-border); }
-.node-card.is-dragging { cursor: grabbing; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
-.node-card.is-trashed { opacity: 0.6; }
-.node-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
-.node-card .dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--tint); flex: none; }
-.node-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.node-status { font-size: 11px; color: var(--text-muted); }
-.node-more {
-  margin-inline-start: auto;
-  width: 44px;
-  height: 44px;
-  margin-block: -12px;
-  margin-inline-end: -14px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-btn);
-  color: var(--text-muted);
-  font-size: 15px;
-  line-height: 1;
-}
-.node-more:hover { background: var(--hover); color: var(--text); }
-.node-title { margin-top: 6px; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); }
-.node-meta { margin-top: 8px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.node-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-html[lang="fa"] .node-label { letter-spacing: 0; text-transform: none; font-size: 12px; }
-html[lang="fa"] .node-title { line-height: 1.6; }
+.cat-swatch.is-on { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--sw); }
 
 /* ═══════════════════════ phones (≤ 720px) ═══════════════════════ */
 /* The canvas keeps its geometry; chrome moves to the thumbs and the

@@ -4,17 +4,21 @@ import * as store from "./store.js";
 import * as engine from "./engine.js";
 import { openPalette, closePalette, paletteOpen, runPaletteActive, movePaletteActive, paletteContext, initPalette, ADD_ITEMS } from "./palette.js";
 import { initScript, renderScript, markScriptDirty, exportScript, openTeleprompter, createBlockAfter, removeBlock } from "./script.js";
-import { initProjects, renderProjects, openProject, newBoard, quickSpark } from "./projects.js";
+import { initProjects, renderProjects, openProject, newBoard, quickSpark, trashPicked, pickAllNodes, clearPicked } from "./projects.js";
 import { initHistory, toggleHistory, historyOpen, renderHistory } from "./history.js";
 import { initAi, toggleAi, aiOpen } from "./ai.js";
 import { openSettings } from "./settings.js";
 import { toast, errorToast, openModal, closeModal, menu, closeMenu, menuOpen, cheatSheet, showHints, refreshHints, modalOpen } from "./overlay.js";
 import { ingestFiles, pickImage, blobFromClipboard, setCardImage } from "./media.js";
 import { t, num, setLocale, getLocale, localeFromStorage, onLocaleChange, applyStatic } from "./i18n.js";
+import { IS_ANDROID } from "./android/gate.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Android is a platform, not a window size: set once, before any screen renders.
+if (IS_ANDROID) document.documentElement.dataset.platform = "android";
 
 let screen = "canvas";
 let info = null;
@@ -365,6 +369,7 @@ function removeSelectionWithUndo() {
 /* ───────────────────────── menus ───────────────────────── */
 
 function openMoreMenu(anchor) {
+  if (IS_ANDROID && window.__bloomAndroidMenu) return window.__bloomAndroidMenu(anchor);
   const rect = anchor.getBoundingClientRect();
   const flip = document.documentElement.dir === "rtl";
   menu((flip ? rect.right + 180 : rect.left - 180) - (flip ? 180 : 0), rect.bottom + 8, [
@@ -449,6 +454,7 @@ function wireKeys() {
       if (modalOpen()) return closeModal();
       if (menuOpen()) return closeMenu();
       if (paletteOpen()) return closePalette();
+      if (screen === "start" && clearPicked()) return;
       if (engine.selectionCount()) {
         store.clearSelection();
         engine.redraw();
@@ -472,6 +478,18 @@ function wireKeys() {
     if (typing && !(mod && (globalMods.includes(e.key.toLowerCase()) || e.key === "," || e.key === "Enter"))) {
       if (e.key === "Escape") e.target.blur();
       return;
+    }
+
+    // the projects screen owns Delete and Ctrl+A: a node pick set, not the canvas selection
+    if (screen === "start") {
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        return trashPicked();
+      }
+      if (mod && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        return pickAllNodes();
+      }
     }
 
     // on the projects page, typing goes straight into the capture bar — idea in, one keystroke
@@ -837,9 +855,11 @@ async function importBloomFlow(explicitPath = null) {
 async function onBoardLoaded(board) {
   await store.saveNow();
   await store.applyBoard(board);
+  // show the canvas before the first render: a hidden screen reports zero geometry,
+  // so every vine would be measured at the world origin
+  goto("canvas");
   engine.renderAll();
   paintChrome();
-  goto("canvas");
   // a phone cannot inherit a desktop viewport: show the whole board instead
   if (isPhone()) engine.fitAll();
   initScript();
@@ -912,6 +932,13 @@ async function boot() {
   goto("start"); // the app opens on the projects page
   updateContextBar();
 
+  // Android only: scoped stylesheet, insets, Back, sheets. Nothing loads on the desktop.
+  if (IS_ANDROID) {
+    import("./android/boot.js")
+      .then((mod) => mod.initAndroid())
+      .catch((err) => console.error("android init failed", err));
+  }
+
   document.documentElement.classList.toggle("reduce-motion", store.settings.reduceMotion);
   if (!store.settings.hintsSeen) {
     showHints({
@@ -941,7 +968,8 @@ async function boot() {
   window.addEventListener("beforeunload", () => store.saveNow());
 }
 
-window.__bloom = {
+// The shell surface ui/android/ drives. __bloom keeps every key it already had.
+export const shell = {
   store,
   engine,
   goto,
@@ -949,6 +977,16 @@ window.__bloom = {
   openSearch,
   openSettings,
   updateContextBar,
+  exportCurrentBloom,
+  exportScript,
+  switchLocale,
+  about,
+  openBoard: (id) => openProject(id, onBoardLoaded),
+  setTool,
+};
+
+window.__bloom = {
+  ...shell,
   counts: () => ({
     cards: document.querySelectorAll("[data-card]").length,
     vines: document.querySelectorAll("path.vine").length,

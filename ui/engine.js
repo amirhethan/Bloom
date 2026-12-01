@@ -8,6 +8,7 @@ import {
   settings, PEN_COLORS, PEN_WIDTHS,
 } from "./store.js";
 import { t, num } from "./i18n.js";
+import { IS_ANDROID, androidOwnsTouch } from "./android/gate.js";
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -222,7 +223,14 @@ export function syncFrames() {
 
 const rectOf = (id) => {
   const el = cardEls.get(id);
-  return el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null;
+  if (!el) return null;
+  // a card inside a hidden screen has no layout box: offsetLeft/Top/Width/Height are all 0,
+  // which stacks every vine at the world origin until the next redraw
+  if (!el.offsetWidth) {
+    const c = cardById(id);
+    if (c) return { x: c.x, y: c.y, w: c.w, h: c.h || 120 };
+  }
+  return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
 };
 
 export const cardRect = (id) => rectOf(id);
@@ -1027,6 +1035,7 @@ export function init(callbacks = {}) {
     "pointerdown",
     (e) => {
       if (e.pointerType !== "touch") return;
+      if (IS_ANDROID) return; // ui/android/gestures.js owns touch pinching
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size !== 2) return;
       const [a, b] = [...touches.values()];
@@ -1046,6 +1055,7 @@ export function init(callbacks = {}) {
     "pointermove",
     (e) => {
       if (e.pointerType !== "touch" || !touches.has(e.pointerId)) return;
+      if (IS_ANDROID) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (!pinch || touches.size < 2) return;
       e.preventDefault();
@@ -1075,6 +1085,9 @@ export function init(callbacks = {}) {
 
   dom.viewport.addEventListener("pointerdown", (e) => {
     if (pinch) return;
+    // Android: one finger pans, a tap selects, a long-press picks up — see ui/android/gestures.js.
+    // Pen, eraser and shapes stay with the desktop code below.
+    if (e.pointerType === "touch" && androidOwnsTouch(tool)) return;
     // Photoshop-style: Space+Ctrl click zooms in, Space+Alt click zooms out, both anchored on the cursor.
     if (spaceDown && e.button === 0) {
       const dir = e.ctrlKey || e.metaKey ? 1 : e.altKey ? -1 : 0;

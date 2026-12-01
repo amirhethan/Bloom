@@ -1,6 +1,7 @@
 // Bloom — board templates. Placeholder copy is prompt text, never fake facts.
 
 import { makeCard, state } from "./store.js";
+import { cards as sampleCards, vines as sampleVines, frame as sampleFrame, strokes as sampleStrokes } from "./sample.js";
 
 const seed = (type, x, y, overrides = {}) => ({ ...makeCard(type, x, y, overrides), placeholder: true });
 
@@ -48,12 +49,45 @@ function outline(board, hookPrompt, sectionPrompts, shotPrompt, titleIdeas) {
   return board;
 }
 
+// the written example: the sample board, rebuilt with fresh ids so it can be created any number of times
+function example() {
+  const board = base("The 3-Hour Rule", "Outlined");
+  const ids = new Map();
+  for (const c of sampleCards) {
+    const { id, type, x, y, ...rest } = c;
+    const card = makeCard(type, x, y, rest);
+    ids.set(id, card.id);
+    board.cards.push(card);
+  }
+  board.vines.push(
+    ...sampleVines.map((v) => ({
+      id: `v_${ids.get(v.from)}_${ids.get(v.to)}`,
+      from: ids.get(v.from),
+      fromPin: v.fromPin,
+      to: ids.get(v.to),
+      toPin: v.toPin,
+      kind: v.kind,
+    })),
+  );
+  board.frames.push({ ...sampleFrame, id: `f_${Math.random().toString(36).slice(2, 7)}` });
+  board.strokes.push(
+    ...sampleStrokes.map((s) => ({ id: `st_${Math.random().toString(36).slice(2, 7)}`, color: s.color, width: s.width, points: s.points })),
+  );
+  return board;
+}
+
 export const TEMPLATES = [
   {
     id: "blank",
     name: "Blank",
     desc: "An empty board. Nothing but the grid.",
     build: () => base("Untitled board"),
+  },
+  {
+    id: "example",
+    name: "Example",
+    desc: "A finished board: the 3-hour rule, written out end to end.",
+    build: example,
   },
   {
     id: "tutorial",
