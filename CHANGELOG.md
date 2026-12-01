@@ -1,5 +1,26 @@
 # Changelog
 
+## Nodes view as a graph (0.1.2)
+
+- **The start screen's Nodes view is a canvas graph**, not a laid-out grid. Each board is a dot with its
+  title; a **category ("mother") hub** is drawn as a ring that its boards orbit. Hubs are not boards —
+  they hold no cards, have no status and cannot be opened; deleting one dissolves the grouping only.
+- **Many-to-many**: a board can belong to several categories, and a board moved between hubs keeps every
+  membership. Join by dragging a dot onto a ring, or a ring onto a dot; leave with right-click → *Remove
+  from categories*, or select the board and press Delete.
+- Create a hub by **double-clicking empty space** (name + one of six swatches), rename or recolour it by
+  double-clicking, remove it from its right-click menu.
+- Positions, category coordinates and memberships are stored in SQLite (schema **v5**: new `categories`
+  and `category_boards` tables, added in place, cascading deletes). Pan and zoom survive a trip to the
+  list view and back; adding a spark drops the new dot in the middle of the view instead of re-framing.
+- Spokes run border-to-border so they never show through a ring, hover fades are eased per frame rather
+  than snapped, and the Trash tab shows no categories — a hub with only trashed members is noise.
+- **Example board restored** in the New board dialog: *Example* builds "The 3-Hour Rule" with the written
+  script, frame and pen stroke, with fresh IDs each time it is created.
+- Android: the phone home keeps its own list; the graph is not mounted behind it, so no canvas loop runs
+  on a phone.
+- Licence changed from an open-source grant to **all rights reserved** (source-available, read-only).
+
 ## Android + phones (0.1.0)
 - New target: **Android** (arm64), same codebase. Desktop-only paths sit behind `cfg(desktop)` — window-rect
   persistence, the asset-protocol scope and the `.bloom` argv scan — and the API key is stored in a 0600 file

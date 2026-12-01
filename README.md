@@ -84,6 +84,12 @@ renderings of the same tokens, with no new colours or spacing rules:
 `Ctrl+D` duplicate · `Ctrl+]`/`[` z-order · arrows nudge (Shift 8px) · `G` snap · `?` shortcuts · `F11`
 fullscreen.
 
+## Licence
+
+Source-available, not open source in the licensing sense: all rights are reserved. You may read
+this code; you may not copy, modify, redistribute, build or use it without written permission.
+Copyright (c) 2026 HeThan. Full text in `LICENSE`. Third-party crates keep their own licences.
+
 ## Notes
 
 - The design is frozen: all colours are `:root` tokens, no hex outside it, no emoji, inline SVG icons,
