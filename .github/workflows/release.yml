@@ -55,26 +55,44 @@ jobs:
       - name: Init the Android project
         run: cargo tauri android init --ci
         working-directory: src-tauri
-      # the tauri android template ships no signingConfig, so `tauri build` emits an unsigned release APK
-      - name: Build APK (release, unsigned)
-        run: cargo tauri android build --apk --target aarch64
+      # the launcher icon comes from the desktop icon set; the tauri template ships its own logo
+      - name: Android launcher icons from the desktop icon
+        run: cargo tauri icon icons/icon.png
+        working-directory: src-tauri
+      - name: Launcher icon files
+        run: |
+          ls src-tauri/gen/android/app/src/main/res/mipmap-anydpi-v26/ src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ 2>/dev/null || true
+      # every ABI: no -t builds all four and gradle packs them into one universal APK,
+      # which is the file a phone must install when its ABI is not arm64
+      - name: Build APKs (universal + one per ABI, unsigned)
+        run: |
+          set -euo pipefail
+          cargo tauri android build --apk
+          cargo tauri android build --apk --split-per-abi
         working-directory: src-tauri
       # sign with the committed test key: a stable key means the next release installs as an update
-      - name: Align and sign the APK
+      - name: Align and sign every APK
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/34.0.0"
-          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)
+          VER=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
           mkdir -p out
-          "$BT/zipalign" -p -f 4 "$APK" out/aligned.apk
-          "$BT/apksigner" sign --ks src-tauri/android/bloom-release.jks \
-            --ks-key-alias bloom --ks-pass pass:bloom-release --key-pass pass:bloom-release \
-            --out out/Bloom-release-arm64.apk out/aligned.apk
-          "$BT/apksigner" verify --print-certs out/Bloom-release-arm64.apk | head -4
+          for APK in $(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk'); do
+            ABI=$(basename "$(dirname "$(dirname "$APK")")")   # .../apk/<abi|universal>/release/x.apk
+            NAME="Bloom_${VER}_${ABI}.apk"
+            "$BT/zipalign" -p -f 4 "$APK" "out/$NAME"
+            "$BT/apksigner" sign --ks src-tauri/android/bloom-release.jks \
+              --ks-key-alias bloom --ks-pass pass:bloom-release --key-pass pass:bloom-release \
+              "out/$NAME"
+            echo "== $NAME"
+            "$BT/aapt2" dump badging "out/$NAME" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+            "$BT/apksigner" verify --print-certs "out/$NAME" | head -2
+          done
+          ls -l out
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: out/Bloom-release-arm64.apk
+          path: out/*.apk
           if-no-files-found: error
 
   publish:
@@ -88,12 +106,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Name the APK after the ABI
-        run: |
-          set -e
-          for f in $(find artifacts/android-apk -name '*.apk'); do
-            mv "$f" "artifacts/android-apk/Bloom_${GITHUB_REF_NAME#v}_arm64.apk"
-          done
       - uses: softprops/action-gh-release@v2
         with:
           files: |
